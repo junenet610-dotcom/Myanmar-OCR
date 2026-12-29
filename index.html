@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#174ea6">
+<title>Myanmar OCR</title>
+<style>
+:root{font-family:system-ui,"Noto Sans Myanmar",sans-serif;color:#172033;background:#f4f6fb}
+*{box-sizing:border-box}body{margin:0;padding:18px;max-width:760px;margin:auto}
+header{background:#174ea6;color:white;padding:20px;border-radius:16px;margin-bottom:16px}
+h1{margin:0 0 6px;font-size:26px}header p{margin:0;opacity:.9}
+.panel{background:white;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 2px 10px #17203312}
+label{display:block;font-weight:600;margin:8px 0}
+input,select,button,textarea{font:inherit;width:100%;padding:12px;border:1px solid #cbd3e1;border-radius:10px;background:white}
+button{background:#174ea6;color:white;border:0;font-weight:700;margin-top:12px}
+button:disabled{opacity:.55}
+#preview{max-width:100%;max-height:360px;display:none;margin:12px auto;border-radius:10px}
+textarea{min-height:220px;line-height:1.7}
+#status{font-size:14px;color:#46546b;white-space:pre-wrap}
+.note{font-size:13px;color:#5d687b;line-height:1.6}
+</style>
+</head>
+<body>
+<header><h1>Myanmar OCR</h1><p>ဓာတ်ပုံထဲက မြန်မာစာနှင့် အင်္ဂလိပ်စာကို စာသားအဖြစ် ပြောင်းရန်</p></header>
+<section class="panel">
+<label for="photo">၁။ ဓာတ်ပုံရွေးပါ</label>
+<input id="photo" type="file" accept="image/*">
+<img id="preview" alt="ရွေးထားသောပုံ">
+<label for="lang">၂။ ဖတ်မည့်ဘာသာစကား</label>
+<select id="lang"><option value="mya+eng">မြန်မာ + English</option><option value="mya">မြန်မာ</option><option value="eng">English</option></select>
+<button id="start" disabled>စာဖတ်မယ်</button>
+<p id="status">ပုံရွေးပြီးမှ စာဖတ်နိုင်ပါမယ်။ ပထမဆုံးအသုံးပြုချိန်တွင် OCR ဖိုင်များကို အင်တာနက်မှ ဒေါင်းလုဒ်လုပ်ပါမည်။</p>
+</section>
+<section class="panel">
+<label for="result">၃။ ဖတ်ထုတ်ထားသောစာ (ပြင်ဆင်နိုင်သည်)</label>
+<textarea id="result" placeholder="ဖတ်ထုတ်ထားသောစာများ ဒီနေရာမှာ ပေါ်လာပါမယ်။"></textarea>
+<button id="copy">စာအားလုံး Copy ကူးမယ်</button>
+<p class="note">မှတ်ချက် — ဒီအစမ်းဗားရှင်းသည် Tesseract OCR ကို သုံးထားသည်။ ပုံနှိပ်စာအတွက် ပိုသင့်တော်ပြီး လက်ရေးမြန်မာစာကို မှန်ကန်စွာဖတ်နိုင်မည်ဟု အာမမခံနိုင်သေးပါ။ အင်တာနက်မရှိဘဲ အသုံးပြုနိုင်ရန် နောက်ပိုင်းတွင် offline ပြင်ဆင်ရပါမည်။</p>
+</section>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const photo=document.getElementById('photo'), preview=document.getElementById('preview');
+const start=document.getElementById('start'), statusEl=document.getElementById('status');
+const result=document.getElementById('result');
+photo.addEventListener('change',()=>{
+ const f=photo.files&&photo.files[0]; if(!f)return;
+ preview.src=URL.createObjectURL(f);preview.style.display='block';start.disabled=false;
+ statusEl.textContent='ပုံရွေးပြီးပါပြီ။ စာဖတ်ရန် “စာဖတ်မယ်” ကိုနှိပ်ပါ။';
+});
+start.addEventListener('click',async()=>{
+ const f=photo.files&&photo.files[0];if(!f)return;
+ if(!window.Tesseract){statusEl.textContent='OCR စနစ် မတင်နိုင်ပါ။ အင်တာနက်ချိတ်ဆက်ပြီး စာမျက်နှာကို ပြန်ဖွင့်ပါ။';return;}
+ start.disabled=true;result.value='';
+ try{
+  statusEl.textContent='OCR စနစ် ပြင်ဆင်နေပါတယ်။ ပထမဆုံးအကြိမ်တွင် အချိန်ယူနိုင်ပါတယ်…';
+  const worker=await Tesseract.createWorker(document.getElementById('lang').value,1,{
+   logger:m=>{if(m.status)statusEl.textContent=m.status+(m.progress!==undefined?' — '+Math.round(m.progress*100)+'%':'');}
+  });
+  const {data}=await worker.recognize(f);
+  result.value=data.text||'စာသား မတွေ့ပါ။ ပိုရှင်းလင်းသောပုံဖြင့် ထပ်စမ်းကြည့်ပါ။';
+  await worker.terminate();statusEl.textContent='ပြီးပါပြီ။ ရလာသောစာကို အောက်မှာ ပြင်ဆင်နိုင်ပါတယ်။';
+ }catch(e){statusEl.textContent='ဖတ်မရပါ။ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ပြီး ထပ်စမ်းပါ။';}
+ finally{start.disabled=false;}
+});
+document.getElementById('copy').addEventListener('click',async()=>{
+ try{await navigator.clipboard.writeText(result.value);statusEl.textContent='စာသားကို Copy ကူးပြီးပါပြီ။';}
+ catch(e){result.select();document.execCommand('copy');statusEl.textContent='Copy ကူးရန် ကြိုးစားပြီးပါပြီ။';}
+});
+</script>
+</body></html>
